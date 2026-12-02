@@ -163,3 +163,84 @@ The original tests were retained except three staff-permission expectations upda
 - Member reservation entry is staff-mediated. Public member self-service would require separate member authentication; the endpoint is intentionally not anonymous to prevent impersonation by member ID.
 - Real PostgreSQL concurrency behavior and SMTP provider delivery still need verification in your deployment environment; SQLite unit tests alone do not prove these integration behaviors.
 - Scheduled jobs need a real scheduler on the server. Running the web server alone does not create due reminders.
+
+## Docker Deployment
+
+The Library Management System supports containerized
+local deployment using Docker and Docker Compose.
+
+### Architecture
+
+- FastAPI backend
+- NGINX frontend
+- PostgreSQL database
+- Docker Compose networking
+- Persistent PostgreSQL storage
+- Environment-based configuration
+
+### Prerequisites
+
+- Docker Desktop
+- Docker Compose
+- Python (for generating local credentials)
+
+### Setup
+
+Generate local credentials once:
+
+```powershell
+python -c "import secrets; print('LMS_DOCKER_DB_PASSWORD='+secrets.token_hex(24)); print('LMS_DOCKER_SECRET_KEY='+secrets.token_hex(32))" | Set-Content -Encoding ascii .env.docker
+```
+
+Build the images:
+
+```bash
+docker compose --env-file .env.docker build
+```
+
+Start PostgreSQL:
+
+```bash
+docker compose --env-file .env.docker up -d db
+```
+
+Apply database migrations:
+
+```bash
+docker compose --env-file .env.docker run --rm api alembic upgrade head
+```
+
+Start the application:
+
+```bash
+docker compose --env-file .env.docker up -d
+```
+
+Create the initial Super Admin:
+
+```bash
+docker compose --env-file .env.docker exec api python -m scripts.create_super_admin
+```
+
+### Application URLs
+
+- Frontend: http://localhost:5500
+- Backend: http://localhost:8000
+- API Documentation: http://localhost:8000/docs
+
+### Database Isolation
+
+Local Docker deployment uses an independent PostgreSQL
+database. The production deployment continues to use
+Neon PostgreSQL.
+
+### Scalability
+
+The architecture separates the frontend, backend and
+database services, providing a foundation for independent
+resource management and future horizontal scaling.
+
+### Security
+
+Environment files must not be committed to version control.
+Do not regenerate database credentials after initialization.
